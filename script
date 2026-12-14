@@ -1,0 +1,144 @@
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Mobile Navigation Toggle
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const navMenu = document.getElementById('navMenu');
+    const navLinks = document.querySelectorAll('.nav-link');
+
+    mobileMenuBtn.addEventListener('click', () => {
+        navMenu.classList.toggle('open');
+    });
+
+    // ปิดเมนูมือถือเมื่อคลิกเลือกลิงก์
+    navLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            navMenu.classList.remove('open');
+            navLinks.forEach(item => item.classList.remove('active'));
+            link.classList.add('active');
+        });
+    });
+
+    // 2. Highlight Active Menu on Scroll
+    const sections = document.querySelectorAll('section[id], footer[id]');
+    window.addEventListener('scroll', () => {
+        const scrollPos = window.scrollY + 140;
+        sections.forEach(sec => {
+            const top = sec.offsetTop;
+            const height = sec.offsetHeight;
+            const id = sec.getAttribute('id');
+
+            if (scrollPos >= top && scrollPos < top + height) {
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href') === `#${id}`) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+        });
+    });
+
+    // 3. Booking Modal & Price Calculator (รองรับโปรโมชั่นลด 10% เมื่อจอง 2 คนขึ้นไป)
+    const bookingModal = document.getElementById('bookingModal');
+    const closeModalBtn = document.getElementById('closeModal');
+    const bookButtons = document.querySelectorAll('.book-btn');
+    const packageSelect = document.getElementById('packageSelect');
+    const guestCountInput = document.getElementById('guestCount');
+    const travelDateInput = document.getElementById('travelDate');
+    const bookingForm = document.getElementById('bookingForm');
+
+    const subtotalEl = document.getElementById('subtotalPrice');
+    const discountRow = document.getElementById('discountRow');
+    const discountAmountEl = document.getElementById('discountAmount');
+    const totalPriceEl = document.getElementById('totalPrice');
+    const promoStatusEl = document.getElementById('promoStatus');
+
+    // ตั้งค่าวันที่เดินทางเริ่มต้นเป็นวันพรุ่งนี้
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    travelDateInput.min = tomorrow.toISOString().split('T')[0];
+    travelDateInput.value = tomorrow.toISOString().split('T')[0];
+
+    function calculatePrice() {
+        const unitPrice = parseInt(packageSelect.value, 10) || 0;
+        const guests = Math.max(1, parseInt(guestCountInput.value, 10) || 1);
+        const subtotal = unitPrice * guests;
+
+        // เงื่อนไขโปรโมชั่น: จองแพ็กเกจเดียวกัน 2 คนขึ้นไป ลด 10% จากยอดรวม
+        let discount = 0;
+        if (guests >= 2) {
+            discount = Math.round(subtotal * 0.10);
+            discountRow.style.display = 'flex';
+            promoStatusEl.textContent = '🎉 ได้รับส่วนลด 10% (จองแพ็กเกจเดียวกัน 2 คนขึ้นไป)';
+            promoStatusEl.style.color = '#0E8A4E';
+        } else {
+            discountRow.style.display = 'none';
+            promoStatusEl.textContent = '💡 เพิ่มอีก 1 คน เพื่อรับส่วนลดทันที 10% จากยอดรวม!';
+            promoStatusEl.style.color = '#176B87';
+        }
+
+        const total = subtotal - discount;
+
+        subtotalEl.textContent = `${subtotal.toLocaleString()} บาท`;
+        discountAmountEl.textContent = `-${discount.toLocaleString()} บาท`;
+        totalPriceEl.textContent = `${total.toLocaleString()} บาท`;
+    }
+
+    // เปิด Modal เมื่อกดปุ่มจอง
+    bookButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const selectedPrice = btn.getAttribute('data-price');
+            const isPromo = btn.getAttribute('data-promo');
+
+            if (selectedPrice) {
+                packageSelect.value = selectedPrice;
+            }
+            if (isPromo === 'true' && parseInt(guestCountInput.value, 10) < 2) {
+                guestCountInput.value = 2;
+            }
+
+            calculatePrice();
+            bookingModal.classList.add('show');
+        });
+    });
+
+    // ปิด Modal
+    closeModalBtn.addEventListener('click', () => {
+        bookingModal.classList.remove('show');
+    });
+
+    window.addEventListener('click', (e) => {
+        if (e.target === bookingModal) {
+            bookingModal.classList.remove('show');
+        }
+    });
+
+    // คำนวณราคาใหม่เมื่อเปลี่ยนแพ็กเกจหรือจำนวนคน
+    packageSelect.addEventListener('change', calculatePrice);
+    guestCountInput.addEventListener('input', calculatePrice);
+
+    // ส่งฟอร์มจอง
+    bookingForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const selectedOption = packageSelect.options[packageSelect.selectedIndex];
+        const pkgName = selectedOption.getAttribute('data-name');
+        const guests = guestCountInput.value;
+        const date = travelDateInput.value;
+        const name = document.getElementById('customerName').value;
+        const total = totalPriceEl.textContent;
+
+        alert(
+            `ขอบคุณคุณ ${name} สำหรับการจองทริปกับ SAND & SEA TRIPS!\n\n` +
+            `• แพ็กเกจ: ${pkgName}\n` +
+            `• จำนวนผู้เดินทาง: ${guests} คน\n` +
+            `• วันที่เดินทาง: ${date}\n` +
+            `• ยอดชำระสุทธิ: ${total}\n\n` +
+            `เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันการจองโดยเร็วที่สุด`
+        );
+
+        bookingModal.classList.remove('show');
+        bookingForm.reset();
+        guestCountInput.value = 2;
+        travelDateInput.value = tomorrow.toISOString().split('T')[0];
+        calculatePrice();
+    });
+});
